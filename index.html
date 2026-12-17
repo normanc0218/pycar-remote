@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="pyCar">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>pyCar 远程</title>
+<style>
+:root{--bg:#0b0d10;--btn:#23272f;--line:rgba(255,255,255,.08);--txt:#e8eaed;--dim:#8b919a;--acc:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);overflow:hidden;
+font:15px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 14px)}
+#top{display:flex;align-items:center;gap:8px}
+.pill{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:17px;background:var(--btn);font-size:13px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);transition:background .3s}
+.dot.ok{background:var(--ok)}.dot.mid{background:var(--warn)}
+.grow{flex:1}
+.tg{height:34px;padding:0 12px;border-radius:17px;background:var(--btn);font-size:13px}
+#cam{background:var(--acc);color:#fff}
+/* 上半部分留给涂鸦 App 的画中画小窗 */
+#hint{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:13px;padding:12px}
+#dist{display:flex;align-items:baseline;justify-content:center;gap:6px;width:100%;max-width:340px;margin:0 auto 10px;padding:10px;border-radius:14px;background:var(--btn);font-variant-numeric:tabular-nums}
+#dist b{font-size:28px}
+#dist small{color:var(--dim)}
+#dist.near{background:var(--bad);color:#fff}
+#dist.near small{color:#fff}
+#info{display:flex;justify-content:center;gap:14px;color:var(--dim);font-size:13px;margin-bottom:12px;font-variant-numeric:tabular-nums}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:340px;margin:0 auto}
+#pad button{height:76px;border-radius:18px;background:var(--btn);font-size:30px;transition:background .1s,transform .1s}
+#pad button.on{background:var(--acc);transform:scale(.96)}
+#pad #stop{background:#3a1f22;color:#ff8a8a;font-size:22px}
+#pad.off button,#light.off{opacity:.35}
+.row{display:flex;align-items:center;gap:12px;width:100%;max-width:340px;margin:12px auto 0}
+.row label{color:var(--dim);font-size:13px;width:30px}
+input[type=range]{flex:1;accent-color:var(--acc);height:28px}
+#spv{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+#light{flex:1;height:46px;border-radius:14px;background:var(--btn)}
+#light.on{background:var(--warn);color:#111}
+/* 设置 */
+#set{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:9}
+#set.show{display:flex}
+#set form{width:100%;max-width:420px;background:#181b21;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 16px);user-select:text;-webkit-user-select:text}
+#set h3{margin:0 0 12px}
+#set label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
+#set input{width:100%;height:42px;border-radius:10px;border:1px solid var(--line);background:#0f1115;padding:0 12px;font-size:16px}
+#set .row{display:flex;gap:10px;margin-top:16px}
+#set .row button{flex:1;height:44px;border-radius:12px;background:var(--btn)}
+#set .row .pri{background:var(--acc);color:#fff}
+#set small{display:block;color:var(--dim);margin-top:10px;font-size:12px}
+#set .pw{display:flex;gap:8px}
+#set .mask{-webkit-text-security:disc;text-security:disc}
+#set .hide{display:none}
+#set .eye{flex:none;width:60px;height:42px;border-radius:10px;background:var(--btn);font-size:13px}
+#set #err{color:var(--bad);margin-top:8px;font-size:13px;min-height:1em}
+</style>
+</head><body>
+<div id="app">
+ <div id="top">
+  <div class="pill"><span class="dot" id="srvDot"></span><span id="srvTxt">服务器</span></div>
+  <div class="pill"><span class="dot" id="carDot"></span><span id="carTxt">小车</span></div>
+  <span class="grow"></span>
+  <button class="tg" id="cam">📷</button>
+  <button class="tg" id="gear">⚙︎</button>
+ </div>
+ <div id="hint">点 📷 打开涂鸦 App 看摄像头，<br>然后上滑回到这里，画面会变成小窗。</div>
+ <div id="dist"><small>前方</small><b id="d">--</b><small>cm</small></div>
+ <div id="info"><span id="mv">—</span><span id="mem"></span></div>
+ <div id="pad" class="off">
+  <button data-c="forward_left">↖</button><button data-c="forward">↑</button><button data-c="forward_right">↗</button>
+  <button data-c="left">↺</button><button id="stop" data-c="stop">■</button><button data-c="right">↻</button>
+  <button data-c="back_left">↙</button><button data-c="back">↓</button><button data-c="back_right">↘</button>
+ </div>
+ <div class="row"><label>速度</label><input id="sp" type="range" min="300" max="1023"><span id="spv"></span></div>
+ <div class="row"><button id="light">车灯 关</button></div>
+</div>
+
+<div id="set"><form id="f" autocomplete="on">
+ <h3 id="setTitle">设置</h3>
+ <div id="urlBox">
+  <label>MQTT 服务器（WebSocket）</label>
+  <div class="pw"><input name="url" class="mask" required placeholder="wss://服务器:端口/路径" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="eye">显示</button></div>
+ </div>
+ <label>用户名</label><input name="user" required autocomplete="username" autocapitalize="off" spellcheck="false">
+ <label>密码</label>
+ <div class="pw"><input name="pass" type="password" required autocomplete="current-password"><button type="button" class="eye">显示</button></div>
+ <label>摄像头 App 地址</label><input name="cam" autocapitalize="off" spellcheck="false">
+ <small>账号和密码只存在这台手机上（浏览器本地存储）。</small>
+ <div id="err"></div>
+ <div class="row"><button type="button" id="cancel">取消</button><button class="pri">保存并连接</button></div>
+</form></div>
+
+<script>
+'use strict';
+var $ = function (i) { return document.getElementById(i) };
+// 代码里不写服务器地址和账号：第一次打开时在设置里填，只存在这台手机上
+var DEF = { url: '', user: '', pass: '', cam: 'tuyasmart://' };
+var C = Object.assign({}, DEF);
+try { Object.assign(C, JSON.parse(localStorage.pycarRemote || '{}')) } catch (e) {}
+
+var CMD = 'car/cmd', STATUS = 'car/status', DIST = 'car/distance';
+var REPEAT_MS = 200;     // 按住时重发间隔；小车 1 秒收不到就自动停
+
+/* ---------- 精简 MQTT 3.1.1 over WebSocket（QoS 0） ---------- */
+var te = new TextEncoder(), td = new TextDecoder();
+function str(s) { var b = te.encode(s); return [b.length >> 8, b.length & 255].concat(Array.from(b)) }
+function pkt(h, body) {
+  var len = [], n = body.length;
+  do { var x = n & 127; n >>= 7; len.push(n ? x | 128 : x) } while (n);
+  return new Uint8Array([h].concat(len, body));
+}
+var ws = null, up = false, rxBuf = new Uint8Array(0), pingT = null, retryT = null, wait = 1000, lastRx = 0;
+
+function connect() {
+  clearTimeout(retryT);
+  if (ws || document.hidden) return;
+  if (!C.url || !C.user || !C.pass) { srv('mid', '未设置'); openSet(); return }
+  srv('mid', '连接中…');
+  try { ws = new WebSocket(C.url, 'mqtt') } catch (e) { srv('', '地址错误'); return }
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = function () {
+    var cid = 'pwa-' + Math.random().toString(36).slice(2, 10);
+    ws.send(pkt(0x10, [0, 4, 77, 81, 84, 84, 4, 0xC2, 0, 30].concat(str(cid), str(C.user), str(C.pass))));
+  };
+  ws.onmessage = function (e) {
+    var d = new Uint8Array(e.data), b = new Uint8Array(rxBuf.length + d.length);
+    b.set(rxBuf); b.set(d, rxBuf.length); rxBuf = b; lastRx = Date.now();
+    for (;;) {                                   // 一个 WS 帧里可能有多个/半个 MQTT 包
+      var i = 1, n = 0, sh = 0, c;
+      do { if (i >= rxBuf.length) return; c = rxBuf[i++]; n |= (c & 127) << sh; sh += 7 } while (c & 128);
+      if (rxBuf.length < i + n) return;
+      onPacket(rxBuf[0], rxBuf.subarray(i, i + n));
+      rxBuf = rxBuf.slice(i + n);
+    }
+  };
+  ws.onclose = function () {
+    ws = null; up = false; rxBuf = new Uint8Array(0); clearInterval(pingT); release();
+    pad(false); carState(null);
+    if (document.hidden) { srv('', '已暂停'); return }
+    srv('', '已断开，' + Math.round(wait / 1000) + ' 秒后重连');
+    retryT = setTimeout(connect, wait); wait = Math.min(wait * 2, 30000);
+  };
+}
+function onPacket(h, body) {
+  var t = h & 0xF0;
+  if (t === 0x20) {                              // CONNACK
+    if (body[1] !== 0) {
+      var why = { 4: '用户名或密码错误', 5: '没有权限' }[body[1]] || '拒绝连接 ' + body[1];
+      srv('', why); wait = 30000; ws.close(); if (body[1] === 4 || body[1] === 5) openSet(); return;
+    }
+    up = true; wait = 1000; srv('ok', '已连接'); pad(true);
+    ws.send(pkt(0x82, [0, 1].concat(str(STATUS), [0])));
+    ws.send(pkt(0x82, [0, 2].concat(str(DIST), [0])));
+    pingT = setInterval(function () {
+      if (Date.now() - lastRx > 45000) { ws.close(); return }   // 服务器没反应，重连
+      ws.send(new Uint8Array([0xC0, 0]));
+    }, 15000);
+  } else if (t === 0x30) {                       // PUBLISH
+    var tl = (body[0] << 8) | body[1], topic = td.decode(body.subarray(2, 2 + tl));
+    var p = 2 + tl + ((h & 6) ? 2 : 0);
+    if (topic === DIST) showDist(td.decode(body.subarray(p)));
+    else if (topic === STATUS) { try { carState(JSON.parse(td.decode(body.subarray(p)))) } catch (e) { carState(null) } }
+  }
+}
+function publish(msg) { if (up && ws && ws.readyState === 1) ws.send(pkt(0x30, str(CMD).concat(Array.from(te.encode(msg))))) }
+
+/* ---------- 界面状态 ---------- */
+function srv(cls, txt) { $('srvDot').className = 'dot ' + cls; $('srvTxt').textContent = txt }
+var NAME = { forward: '前进', back: '后退', left: '左转', right: '右转', stop: '停止',
+  forward_left: '左前', forward_right: '右前', back_left: '左后', back_right: '右后' };
+var light = 0;
+function carState(s) {
+  var on = !!(s && s.online);
+  $('carDot').className = 'dot ' + (on ? 'ok' : '');
+  $('carTxt').textContent = s ? (on ? '小车在线' : '小车离线') : '小车';
+  $('mv').textContent = on ? (NAME[s.move] || s.move) : '—';
+  $('mem').textContent = on && s.mem ? '内存 ' + Math.round(s.mem / 1024) + ' KB' : '';
+  if (on && s.light !== undefined) { light = s.light ? 1 : 0; lightUI() }
+}
+/* 超声波距离：小于 15 cm 变红；5 秒没收到就显示 -- */
+var distT = null;
+function showDist(t) {
+  var v = parseFloat(t);
+  $('d').textContent = isNaN(v) ? '--' : Math.round(v);
+  $('dist').classList.toggle('near', v > 0 && v < 15);
+  clearTimeout(distT); distT = setTimeout(function () { showDist('--') }, 5000);
+}
+function pad(on) { $('pad').classList.toggle('off', !on); $('light').classList.toggle('off', !on) }
+
+/* ---------- 速度 & 车灯 ---------- */
+if (!C.sp) C.sp = 700;
+function spUI() { $('spv').textContent = Math.round((C.sp - 300) / (1023 - 300) * 100) + '%' }
+$('sp').value = C.sp; spUI();
+$('sp').oninput = function () { C.sp = +this.value; localStorage.pycarRemote = JSON.stringify(C); spUI() };
+function lightUI() { $('light').textContent = '车灯 ' + (light ? '开' : '关'); $('light').classList.toggle('on', !!light) }
+$('light').onclick = function () { if (!up) return; light ^= 1; lightUI(); publish(light ? 'light_on' : 'light_off') };
+
+/* ---------- 驾驶：按住=持续发，松开=stop ---------- */
+var cur = null, holdT = null;
+function press(c, btn) {
+  release(); if (!up) return;
+  cur = c; btn && btn.classList.add('on');
+  send(c);
+  if (c !== 'stop') holdT = setInterval(function () { send(cur) }, REPEAT_MS);
+}
+function send(c) { publish(c === 'stop' ? c : c + ':' + C.sp) }   // 例如 forward:700
+function release() {
+  clearInterval(holdT); holdT = null;
+  if (cur && cur !== 'stop') publish('stop');
+  cur = null;
+  document.querySelectorAll('#pad .on').forEach(function (b) { b.classList.remove('on') });
+}
+document.querySelectorAll('#pad button').forEach(function (b) {
+  var c = b.dataset.c;
+  b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} press(c, b) });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { b.addEventListener(t, function () { if (cur === c) release() }) });
+});
+// 电脑上测试：方向键 / WASD，QEZC 斜向，空格停
+var KEYS = { ArrowUp: 'forward', w: 'forward', ArrowDown: 'back', s: 'back', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'stop',
+  q: 'forward_left', e: 'forward_right', z: 'back_left', c: 'back_right' };
+document.addEventListener('keydown', function (e) {
+  if ($('set').classList.contains('show') || e.repeat) return;
+  var c = KEYS[e.key]; if (!c) return; e.preventDefault();
+  press(c, document.querySelector('#pad [data-c="' + c + '"]'));
+});
+document.addEventListener('keyup', function (e) { if (KEYS[e.key] && KEYS[e.key] === cur) release() });
+
+// 切到别的 App（比如去看涂鸦画面）就停车并断开；回来自动重连
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { release(); if (ws) ws.close() } else { wait = 1000; connect() }
+});
+window.addEventListener('blur', release);
+
+/* ---------- 摄像头 & 设置 ---------- */
+$('cam').onclick = function () { release(); location.href = C.cam || DEF.cam };
+function openSet() {
+  var f = $('f'); ['url', 'user', 'pass', 'cam'].forEach(function (k) { f[k].value = C[k] || '' });
+  f.pass.type = 'password'; f.url.classList.add('mask');      // 每次打开都先遮住
+  document.querySelectorAll('#set .eye').forEach(function (b) { b.textContent = '显示' });
+  $('urlBox').classList.toggle('hide', !!C.url);               // 地址设过就完全不显示
+  $('err').textContent = '';
+  $('set').classList.add('show');
+}
+document.querySelectorAll('#set .eye').forEach(function (b) {
+  b.onclick = function () {
+    var i = b.previousElementSibling, show;
+    if (i.name === 'url') { show = i.classList.contains('mask'); i.classList.toggle('mask', !show) }
+    else { show = i.type === 'password'; i.type = show ? 'text' : 'password' }
+    b.textContent = show ? '隐藏' : '显示';
+  };
+});
+$('gear').onclick = function () { release(); openSet() };
+$('cancel').onclick = function () { $('set').classList.remove('show') };
+// 隐藏手势：长按“设置”标题 2 秒才显示服务器地址栏
+(function () {
+  var t = null, h = $('setTitle');
+  h.addEventListener('pointerdown', function () { t = setTimeout(function () { $('urlBox').classList.remove('hide') }, 2000) });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (e) { h.addEventListener(e, function () { clearTimeout(t) }) });
+})();
+$('f').onsubmit = function (e) {
+  e.preventDefault(); var f = $('f');
+  if (!/^wss:\/\/[^\s/]+/.test(f.url.value.trim())) {          // 只允许加密的 wss://
+    $('err').textContent = '服务器地址要以 wss:// 开头（加密连接）'; return;
+  }
+  ['url', 'user', 'pass', 'cam'].forEach(function (k) { C[k] = f[k].value.trim() || DEF[k] });
+  localStorage.pycarRemote = JSON.stringify(C);
+  $('set').classList.remove('show');
+  wait = 1000; if (ws) ws.close(); else connect();
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+connect();
+</script>
+</body></html>

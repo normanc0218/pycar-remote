@@ -6,83 +6,106 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="pyCar">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>pyCar 远程</title>
 <style>
-:root{--bg:#0b0d10;--btn:#23272f;--line:rgba(255,255,255,.08);--txt:#e8eaed;--dim:#8b919a;--acc:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+:root{--glass:rgba(16,18,22,.55);--btn:rgba(255,255,255,.12);--line:rgba(255,255,255,.14);--txt:#f1f3f5;--dim:#a3a9b2;--acc:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;
+--st:env(safe-area-inset-top);--sr:env(safe-area-inset-right);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);overflow:hidden;
-font:15px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+html,body{margin:0;height:100%;background:#000;color:var(--txt);overflow:hidden;
+font:14px/1.3 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
 user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 button,input{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;
-padding:calc(env(safe-area-inset-top) + 8px) 14px calc(env(safe-area-inset-bottom) + 14px)}
-#top{display:flex;align-items:center;gap:8px}
-.pill{display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:17px;background:var(--btn);font-size:13px;white-space:nowrap}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);transition:background .3s}
+.glass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line)}
+/* 全屏视频（以后接 go2rtc），没有画面时显示提示 */
+#video{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center}
+#v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#hint{position:relative;color:var(--dim);text-align:center;font-size:13px;padding:0 30%;line-height:1.6;pointer-events:none}
+#hint:empty{display:none}
+#camBtns{display:flex;gap:6px}
+#camBtns button{flex:1;height:30px;border-radius:10px;background:var(--btn);font-size:12px}
+#camBtns button.on{background:var(--acc)}
+/* 左上：摄像头控制 */
+#camPanel{position:fixed;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px}
+#ptz{display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px);gap:4px}
+#ptz button{border-radius:50%;background:var(--btn);font-size:16px}
+#ptz button.on{background:var(--acc)}
+#ptz .x{visibility:hidden}
+#ir{display:flex;border-radius:10px;overflow:hidden;background:var(--btn)}
+#ir button{flex:1;height:30px;font-size:12px}
+#ir button.on{background:var(--acc)}
+#talk{height:34px;border-radius:10px;background:var(--btn);font-size:13px}
+#talk.on{background:var(--bad)}
+#camPanel.off button{opacity:.35;pointer-events:none}
+#camPanel .lbl{font-size:11px;color:var(--dim);text-align:center}
+/* 右上：状态与按钮 */
+#top{position:fixed;top:calc(var(--st) + 10px);right:calc(var(--sr) + 10px);display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;max-width:70%}
+.pill{display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:16px;font-size:12px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--bad)}
 .dot.ok{background:var(--ok)}.dot.mid{background:var(--warn)}
-.grow{flex:1}
-.tg{height:34px;padding:0 12px;border-radius:17px;background:var(--btn);font-size:13px}
-#cam{background:var(--acc);color:#fff}
-/* 上半部分留给涂鸦 App 的画中画小窗 */
-#hint{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:13px;padding:12px}
-#dist{display:flex;align-items:baseline;justify-content:center;gap:6px;width:100%;max-width:340px;margin:0 auto 10px;padding:10px;border-radius:14px;background:var(--btn);font-variant-numeric:tabular-nums}
-#dist b{font-size:28px}
-#dist small{color:var(--dim)}
-#dist.near{background:var(--bad);color:#fff}
-#dist.near small{color:#fff}
-#info{display:flex;justify-content:center;gap:14px;color:var(--dim);font-size:13px;margin-bottom:12px;font-variant-numeric:tabular-nums}
-#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:340px;margin:0 auto}
-#pad button{height:76px;border-radius:18px;background:var(--btn);font-size:30px;transition:background .1s,transform .1s}
-#pad button.on{background:var(--acc);transform:scale(.96)}
-#pad #stop{background:#3a1f22;color:#ff8a8a;font-size:22px}
-#pad.off button,#light.off{opacity:.35}
-.row{display:flex;align-items:center;gap:12px;width:100%;max-width:340px;margin:12px auto 0}
-.row label{color:var(--dim);font-size:13px;width:30px}
-input[type=range]{flex:1;accent-color:var(--acc);height:28px}
-#spv{width:42px;text-align:right;font-variant-numeric:tabular-nums}
-#light{flex:1;height:46px;border-radius:14px;background:var(--btn)}
+#dist b{font-size:15px;font-variant-numeric:tabular-nums}
+#dist.near{background:var(--bad)}
+.tg{height:32px;min-width:32px;padding:0 9px;border-radius:16px;font-size:13px}
 #light.on{background:var(--warn);color:#111}
+#light.off{opacity:.35}
+/* 左下：当前动作 */
+#info{position:fixed;left:calc(var(--sl) + 14px);bottom:calc(var(--sb) + 12px);font-size:12px;color:var(--dim);padding:5px 10px;border-radius:10px}
+/* 右下：摇杆 */
+#joy{position:fixed;right:calc(var(--sr) + 22px);bottom:calc(var(--sb) + 22px);width:150px;height:150px;border-radius:50%;touch-action:none}
+#joy::before,#joy::after{content:'';position:absolute;background:var(--line)}
+#joy::before{left:50%;top:14px;bottom:14px;width:1px}
+#joy::after{top:50%;left:14px;right:14px;height:1px}
+#knob{position:absolute;left:45px;top:45px;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.4);transition:transform .12s}
+#joy.drag #knob{transition:none;background:var(--acc)}
+#joy.off{opacity:.35;pointer-events:none}
 /* 设置 */
-#set{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:9}
+#set{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:9}
 #set.show{display:flex}
-#set form{width:100%;max-width:420px;background:#181b21;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 16px);user-select:text;-webkit-user-select:text}
-#set h3{margin:0 0 12px}
+#set form{width:92%;max-width:420px;max-height:92%;overflow:auto;background:#181b21;border-radius:18px;padding:16px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#set h3{margin:0 0 8px}
 #set label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
-#set input{width:100%;height:42px;border-radius:10px;border:1px solid var(--line);background:#0f1115;padding:0 12px;font-size:16px}
-#set .row{display:flex;gap:10px;margin-top:16px}
-#set .row button{flex:1;height:44px;border-radius:12px;background:var(--btn)}
-#set .row .pri{background:var(--acc);color:#fff}
-#set small{display:block;color:var(--dim);margin-top:10px;font-size:12px}
+#set input:not([type=range]){width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:#0f1115;padding:0 12px;font-size:16px}
+#set input[type=range]{width:100%;accent-color:var(--acc)}
 #set .pw{display:flex;gap:8px}
 #set .mask{-webkit-text-security:disc;text-security:disc}
+#set .eye{flex:none;width:60px;height:40px;border-radius:10px;background:#23272f;font-size:13px}
 #set .hide{display:none}
-#set .eye{flex:none;width:60px;height:42px;border-radius:10px;background:var(--btn);font-size:13px}
-#set #err{color:var(--bad);margin-top:8px;font-size:13px;min-height:1em}
+#set .row{display:flex;gap:10px;margin-top:14px}
+#set .row button{flex:1;height:42px;border-radius:12px;background:#23272f}
+#set .row .pri{background:var(--acc);color:#fff}
+#set small{display:block;color:var(--dim);margin-top:8px;font-size:12px}
+#err{color:var(--bad);margin-top:6px;font-size:13px;min-height:1em}
 </style>
 </head><body>
-<div id="app">
- <div id="top">
-  <div class="pill"><span class="dot" id="srvDot"></span><span id="srvTxt">服务器</span></div>
-  <div class="pill"><span class="dot" id="carDot"></span><span id="carTxt">小车</span></div>
-  <span class="grow"></span>
-  <button class="tg" id="cam">📷</button>
-  <button class="tg" id="gear">⚙︎</button>
+<div id="video"><video id="v" playsinline autoplay muted></video><div id="hint">连接摄像头…</div></div>
+
+<div id="camPanel" class="glass off">
+ <div id="ptz">
+  <span class="x"></span><button data-p="up">▲</button><span class="x"></span>
+  <button data-p="left">◀</button><span class="x"></span><button data-p="right">▶</button>
+  <span class="x"></span><button data-p="down">▼</button><span class="x"></span>
  </div>
- <div id="hint">点 📷 打开涂鸦 App 看摄像头，<br>然后上滑回到这里，画面会变成小窗。</div>
- <div id="dist"><small>前方</small><b id="d">--</b><small>cm</small></div>
- <div id="info"><span id="mv">—</span><span id="mem"></span></div>
- <div id="pad" class="off">
-  <button data-c="forward_left">↖</button><button data-c="forward">↑</button><button data-c="forward_right">↗</button>
-  <button data-c="left">↺</button><button id="stop" data-c="stop">■</button><button data-c="right">↻</button>
-  <button data-c="back_left">↙</button><button data-c="back">↓</button><button data-c="back_right">↘</button>
- </div>
- <div class="row"><label>速度</label><input id="sp" type="range" min="300" max="1023"><span id="spv"></span></div>
- <div class="row"><button id="light">车灯 关</button></div>
+ <div class="lbl">夜视</div>
+ <div id="ir"><button data-ir="0">自动</button><button data-ir="1">关</button><button data-ir="2">开</button></div>
+ <div id="camBtns"><button id="snd">🔇</button><button id="hd">流畅</button></div>
+ <button id="talk">🎤 按住说话</button>
 </div>
+
+<div id="top">
+ <div class="pill glass"><span class="dot" id="srvDot"></span><span id="srvTxt">服务器</span></div>
+ <div class="pill glass"><span class="dot" id="carDot"></span><span id="carTxt">小车</span></div>
+ <div class="pill glass" id="dist">前方 <b id="d">--</b> cm</div>
+ <button class="tg glass off" id="light">💡</button>
+ <button class="tg glass" id="cam">📷</button>
+ <button class="tg glass" id="fs" style="display:none">⛶</button>
+ <button class="tg glass" id="gear">⚙︎</button>
+</div>
+
+<div id="info" class="glass"><span id="mv">—</span> <span id="spd"></span></div>
+<div id="joy" class="glass off"><div id="knob"></div></div>
 
 <div id="set"><form id="f" autocomplete="on">
  <h3 id="setTitle">设置</h3>
@@ -93,6 +116,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px}
  <label>用户名</label><input name="user" required autocomplete="username" autocapitalize="off" spellcheck="false">
  <label>密码</label>
  <div class="pw"><input name="pass" type="password" required autocomplete="current-password"><button type="button" class="eye">显示</button></div>
+ <label>最高速度 <span id="maxv"></span></label><input name="max" type="range" min="400" max="1023">
  <label>摄像头 App 地址</label><input name="cam" autocapitalize="off" spellcheck="false">
  <small>账号和密码只存在这台手机上（浏览器本地存储）。</small>
  <div id="err"></div>
@@ -103,12 +127,17 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px}
 'use strict';
 var $ = function (i) { return document.getElementById(i) };
 // 代码里不写服务器地址和账号：第一次打开时在设置里填，只存在这台手机上
-var DEF = { url: '', user: '', pass: '', cam: 'tuyasmart://' };
+var DEF = { url: '', user: '', pass: '', cam: 'tuyasmart://', max: 1023 };
 var C = Object.assign({}, DEF);
 try { Object.assign(C, JSON.parse(localStorage.pycarRemote || '{}')) } catch (e) {}
+function saveC() { localStorage.pycarRemote = JSON.stringify(C) }
 
 var CMD = 'car/cmd', STATUS = 'car/status', DIST = 'car/distance';
-var REPEAT_MS = 200;     // 按住时重发间隔；小车 1 秒收不到就自动停
+var CAM_CMD = 'cam/cmd', CAM_STATUS = 'cam/status';   // 摄像头：由服务器上的桥接程序处理
+var MY_ID = Math.random().toString(36).slice(2, 12);   // 这台手机本次的编号（视频握手用）
+var OFFER = 'cam/webrtc/offer', ANSWER = 'cam/webrtc/answer/' + MY_ID;
+var REPEAT_MS = 200;     // 车：按住时重发间隔；小车 1 秒收不到就自动停
+var PTZ_REPEAT_MS = 400; // 云台：按住时重发间隔
 
 /* ---------- 精简 MQTT 3.1.1 over WebSocket（QoS 0） ---------- */
 var te = new TextEncoder(), td = new TextDecoder();
@@ -143,8 +172,8 @@ function connect() {
     }
   };
   ws.onclose = function () {
-    ws = null; up = false; rxBuf = new Uint8Array(0); clearInterval(pingT); release();
-    pad(false); carState(null);
+    ws = null; up = false; rxBuf = new Uint8Array(0); clearInterval(pingT); joyRelease(); ptzRelease();
+    enable(false); carState(null); camState(null); stopVideo();
     if (document.hidden) { srv('', '已暂停'); return }
     srv('', '已断开，' + Math.round(wait / 1000) + ' 秒后重连');
     retryT = setTimeout(connect, wait); wait = Math.min(wait * 2, 30000);
@@ -157,93 +186,214 @@ function onPacket(h, body) {
       var why = { 4: '用户名或密码错误', 5: '没有权限' }[body[1]] || '拒绝连接 ' + body[1];
       srv('', why); wait = 30000; ws.close(); if (body[1] === 4 || body[1] === 5) openSet(); return;
     }
-    up = true; wait = 1000; srv('ok', '已连接'); pad(true);
-    ws.send(pkt(0x82, [0, 1].concat(str(STATUS), [0])));
-    ws.send(pkt(0x82, [0, 2].concat(str(DIST), [0])));
+    up = true; wait = 1000; srv('ok', '已连接'); enable(true);
+    [STATUS, DIST, CAM_STATUS, ANSWER].forEach(function (tp, i) { ws.send(pkt(0x82, [0, i + 1].concat(str(tp), [0]))) });
     pingT = setInterval(function () {
       if (Date.now() - lastRx > 45000) { ws.close(); return }   // 服务器没反应，重连
       ws.send(new Uint8Array([0xC0, 0]));
     }, 15000);
   } else if (t === 0x30) {                       // PUBLISH
     var tl = (body[0] << 8) | body[1], topic = td.decode(body.subarray(2, 2 + tl));
-    var p = 2 + tl + ((h & 6) ? 2 : 0);
-    if (topic === DIST) showDist(td.decode(body.subarray(p)));
-    else if (topic === STATUS) { try { carState(JSON.parse(td.decode(body.subarray(p)))) } catch (e) { carState(null) } }
+    var msg = td.decode(body.subarray(2 + tl + ((h & 6) ? 2 : 0)));
+    if (topic === DIST) showDist(msg);
+    else if (topic === STATUS) { try { carState(JSON.parse(msg)) } catch (e) { carState(null) } }
+    else if (topic === CAM_STATUS) { try { camState(JSON.parse(msg)) } catch (e) { camState(null) } }
+    else if (topic === ANSWER) onAnswer(msg);
   }
 }
-function publish(msg) { if (up && ws && ws.readyState === 1) ws.send(pkt(0x30, str(CMD).concat(Array.from(te.encode(msg))))) }
+function pub(topic, msg) { if (up && ws && ws.readyState === 1) ws.send(pkt(0x30, str(topic).concat(Array.from(te.encode(msg))))) }
+function publish(msg) { pub(CMD, msg) }
 
-/* ---------- 界面状态 ---------- */
+/* ---------- 状态显示 ---------- */
 function srv(cls, txt) { $('srvDot').className = 'dot ' + cls; $('srvTxt').textContent = txt }
-var NAME = { forward: '前进', back: '后退', left: '左转', right: '右转', stop: '停止',
+var NAME = { forward: '前进', back: '后退', left: '原地左转', right: '原地右转', stop: '停止',
   forward_left: '左前', forward_right: '右前', back_left: '左后', back_right: '右后' };
 var light = 0;
 function carState(s) {
   var on = !!(s && s.online);
   $('carDot').className = 'dot ' + (on ? 'ok' : '');
   $('carTxt').textContent = s ? (on ? '小车在线' : '小车离线') : '小车';
-  $('mv').textContent = on ? (NAME[s.move] || s.move) : '—';
-  $('mem').textContent = on && s.mem ? '内存 ' + Math.round(s.mem / 1024) + ' KB' : '';
   if (on && s.light !== undefined) { light = s.light ? 1 : 0; lightUI() }
 }
-/* 超声波距离：小于 15 cm 变红；5 秒没收到就显示 -- */
-var distT = null;
+var distT = null;                                // 超声波：小于 15 cm 变红；5 秒没收到显示 --
 function showDist(t) {
   var v = parseFloat(t);
   $('d').textContent = isNaN(v) ? '--' : Math.round(v);
   $('dist').classList.toggle('near', v > 0 && v < 15);
   clearTimeout(distT); distT = setTimeout(function () { showDist('--') }, 5000);
 }
-function pad(on) { $('pad').classList.toggle('off', !on); $('light').classList.toggle('off', !on) }
-
-/* ---------- 速度 & 车灯 ---------- */
-if (!C.sp) C.sp = 700;
-function spUI() { $('spv').textContent = Math.round((C.sp - 300) / (1023 - 300) * 100) + '%' }
-$('sp').value = C.sp; spUI();
-$('sp').oninput = function () { C.sp = +this.value; localStorage.pycarRemote = JSON.stringify(C); spUI() };
-function lightUI() { $('light').textContent = '车灯 ' + (light ? '开' : '关'); $('light').classList.toggle('on', !!light) }
+function enable(on) { $('joy').classList.toggle('off', !on); $('light').classList.toggle('off', !on) }
+function lightUI() { $('light').classList.toggle('on', !!light) }
 $('light').onclick = function () { if (!up) return; light ^= 1; lightUI(); publish(light ? 'light_on' : 'light_off') };
 
-/* ---------- 驾驶：按住=持续发，松开=stop ---------- */
-var cur = null, holdT = null;
-function press(c, btn) {
-  release(); if (!up) return;
-  cur = c; btn && btn.classList.add('on');
-  send(c);
-  if (c !== 'stop') holdT = setInterval(function () { send(cur) }, REPEAT_MS);
+/* ---------- 摇杆：方向 = 8 种走法，推得越远越快；松手 = stop ---------- */
+var SECT = ['right', 'forward_right', 'forward', 'forward_left', 'left', 'back_left', 'back', 'back_right'];
+var DEAD = 0.25, MIN_SP = 300;
+var joyCmd = null, joySp = 0, joyT = null, joyId = null;
+function joySend() { if (joyCmd) publish(joyCmd + ':' + joySp) }
+function joySet(cmd, sp) {
+  var changed = cmd !== joyCmd || Math.abs(sp - joySp) > 60;
+  joyCmd = cmd; joySp = sp;
+  $('mv').textContent = cmd ? NAME[cmd] : '—';
+  $('spd').textContent = cmd ? Math.round((sp - MIN_SP) / (1023 - MIN_SP) * 100) + '%' : '';
+  if (!cmd) { clearInterval(joyT); joyT = null; return }
+  if (changed) joySend();                      // 方向/速度变了马上发，其余靠定时重发
+  if (!joyT) joyT = setInterval(joySend, REPEAT_MS);
 }
-function send(c) { publish(c === 'stop' ? c : c + ':' + C.sp) }   // 例如 forward:700
-function release() {
-  clearInterval(holdT); holdT = null;
-  if (cur && cur !== 'stop') publish('stop');
-  cur = null;
-  document.querySelectorAll('#pad .on').forEach(function (b) { b.classList.remove('on') });
+function joyRelease() {
+  var was = joyCmd; joySet(null, 0); joyId = null;
+  $('knob').style.transform = ''; $('joy').classList.remove('drag');
+  if (was) publish('stop');
 }
-document.querySelectorAll('#pad button').forEach(function (b) {
-  var c = b.dataset.c;
-  b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId) } catch (x) {} press(c, b) });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { b.addEventListener(t, function () { if (cur === c) release() }) });
-});
-// 电脑上测试：方向键 / WASD，QEZC 斜向，空格停
-var KEYS = { ArrowUp: 'forward', w: 'forward', ArrowDown: 'back', s: 'back', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ' ': 'stop',
+(function () {
+  var j = $('joy');
+  function move(e) {
+    var r = j.getBoundingClientRect(), R = r.width / 2 - 30;
+    var dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    var dist = Math.hypot(dx, dy), k = Math.min(1, dist / R);
+    if (dist > R) { dx = dx / dist * R; dy = dy / dist * R }
+    $('knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    if (k < DEAD) { if (joyCmd) { joySet(null, 0); publish('stop') } return }
+    var ang = Math.atan2(-dy, dx) * 180 / Math.PI;               // 0° = 右，90° = 上
+    var cmd = SECT[((Math.round(ang / 45) % 8) + 8) % 8];
+    var sp = Math.round(MIN_SP + (k - DEAD) / (1 - DEAD) * ((+C.max || 1023) - MIN_SP));
+    joySet(cmd, sp);
+  }
+  j.addEventListener('pointerdown', function (e) {
+    if (!up || joyId !== null) return; e.preventDefault();
+    joyId = e.pointerId; try { j.setPointerCapture(e.pointerId) } catch (x) {}
+    j.classList.add('drag'); move(e);
+  });
+  j.addEventListener('pointermove', function (e) { if (e.pointerId === joyId) move(e) });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) {
+    j.addEventListener(t, function (e) { if (e.pointerId === joyId) joyRelease() });
+  });
+})();
+// 电脑上测试：方向键 / WASD，QEZC 斜向（最高速度）
+var KEYS = { ArrowUp: 'forward', w: 'forward', ArrowDown: 'back', s: 'back', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
   q: 'forward_left', e: 'forward_right', z: 'back_left', c: 'back_right' };
 document.addEventListener('keydown', function (e) {
-  if ($('set').classList.contains('show') || e.repeat) return;
-  var c = KEYS[e.key]; if (!c) return; e.preventDefault();
-  press(c, document.querySelector('#pad [data-c="' + c + '"]'));
+  if ($('set').classList.contains('show') || e.repeat || !up) return;
+  var c = KEYS[e.key]; if (!c) return; e.preventDefault(); joySet(c, +C.max || 1023);
 });
-document.addEventListener('keyup', function (e) { if (KEYS[e.key] && KEYS[e.key] === cur) release() });
+document.addEventListener('keyup', function (e) { if (KEYS[e.key] && KEYS[e.key] === joyCmd) joyRelease() });
+
+/* ---------- 摄像头（经服务器桥接程序转给涂鸦云）：按住转，松手停 ---------- */
+var camOn = false, ptzCur = null, ptzT = null;
+function camState(s) {
+  var was = camOn;
+  camOn = !!(s && s.online);
+  if (camOn && !was) startVideo(); else if (!camOn) { stopVideo(); hint(s ? '摄像头离线' : '') }
+  $('camPanel').classList.toggle('off', !camOn);
+  document.querySelectorAll('#ir button').forEach(function (b) { b.classList.toggle('on', camOn && String(s.ir) === b.dataset.ir) });
+}
+function ptzRelease() {
+  clearInterval(ptzT); ptzT = null;
+  if (ptzCur) pub(CAM_CMD, 'stop');
+  ptzCur = null;
+  document.querySelectorAll('#ptz .on').forEach(function (b) { b.classList.remove('on') });
+}
+document.querySelectorAll('#ptz button').forEach(function (b) {
+  var p = b.dataset.p;
+  b.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); if (!camOn) return; ptzRelease();
+    try { b.setPointerCapture(e.pointerId) } catch (x) {}
+    ptzCur = p; b.classList.add('on'); pub(CAM_CMD, p);
+    ptzT = setInterval(function () { pub(CAM_CMD, ptzCur) }, PTZ_REPEAT_MS);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { b.addEventListener(t, function () { if (ptzCur === p) ptzRelease() }) });
+});
+document.querySelectorAll('#ir button').forEach(function (b) {
+  b.onclick = function () { if (camOn) pub(CAM_CMD, 'ir:' + b.dataset.ir) };
+});
+/* ---------- 视频 / 声音 / 对讲：WebRTC，握手经 MQTT 交给服务器上的 go2rtc ---------- */
+var pc = null, mic = null, ansT = null, retryV = null;
+function hint(t) { $('hint').textContent = t || '' }
+function stopVideo() {
+  clearTimeout(ansT); clearTimeout(retryV);
+  if (pc) { try { pc.close() } catch (e) {} pc = null }
+  $('v').srcObject = null;
+}
+function retryVideo(why) {
+  stopVideo(); hint(why + '，3 秒后重试…');
+  retryV = setTimeout(function () { if (up && camOn && !document.hidden) startVideo() }, 3000);
+}
+function startVideo() {
+  stopVideo(); if (!up || !camOn) return;
+  hint('连接摄像头…');
+  var p = pc = new RTCPeerConnection();
+  p.addTransceiver('video', { direction: 'recvonly' });
+  if (mic) p.addTransceiver(mic, { direction: 'sendrecv' });   // 有麦克风：双向（对讲）
+  else p.addTransceiver('audio', { direction: 'recvonly' });
+  var ms = new MediaStream();
+  p.ontrack = function (e) { ms.addTrack(e.track); $('v').srcObject = ms };
+  p.onconnectionstatechange = function () {
+    if (p !== pc) return;
+    if (p.connectionState === 'connected') hint('');
+    if (p.connectionState === 'failed' || p.connectionState === 'disconnected') retryVideo('视频断开');
+  };
+  p.createOffer().then(function (o) { return p.setLocalDescription(o) }).then(function () {
+    return new Promise(function (res) {                           // 等 ICE 收集完（最多 2 秒）
+      if (p.iceGatheringState === 'complete') return res();
+      var t = setTimeout(res, 2000);
+      p.onicegatheringstatechange = function () { if (p.iceGatheringState === 'complete') { clearTimeout(t); res() } };
+    });
+  }).then(function () {
+    if (p !== pc) return;
+    pub(OFFER, JSON.stringify({ id: MY_ID, src: C.hd ? 'car_cam' : 'car_cam_sd', sdp: p.localDescription.sdp }));
+    ansT = setTimeout(function () { if (p === pc) retryVideo('摄像头没回应') }, 20000);
+  }).catch(function (e) { retryVideo('视频出错') });
+}
+function onAnswer(msg) {
+  clearTimeout(ansT); if (!pc) return;
+  var a; try { a = JSON.parse(msg) } catch (e) { return }
+  if (a.error || !a.sdp) { retryVideo('服务器：' + (a.error || '无应答')); return }
+  pc.setRemoteDescription({ type: 'answer', sdp: a.sdp }).catch(function () { retryVideo('视频握手失败') });
+}
+// 声音：iPhone 要求点一下才能出声
+function sndUI() { $('snd').textContent = $('v').muted ? '🔇' : '🔊'; $('snd').classList.toggle('on', !$('v').muted) }
+$('snd').onclick = function () { $('v').muted = !$('v').muted; $('v').play().catch(function () {}); sndUI() };
+// 画质：流畅（标清，连得快）/ 高清
+function hdUI() { $('hd').textContent = C.hd ? '高清' : '流畅'; $('hd').classList.toggle('on', !!C.hd) }
+$('hd').onclick = function () { C.hd = !C.hd; saveC(); hdUI(); if (camOn) startVideo() };
+sndUI(); hdUI();
+// 对讲：第一次按会请求麦克风权限并重连视频；之后按住说话、松开静音
+var talkOn = false;
+function talk(on) {
+  talkOn = on; $('talk').classList.toggle('on', on);
+  if (mic) mic.enabled = on;
+}
+$('talk').addEventListener('pointerdown', function (e) {
+  e.preventDefault(); if (!camOn) return;
+  if (mic) { talk(true); return }
+  hint('请求麦克风权限…');
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (s) {
+    mic = s.getAudioTracks()[0]; mic.enabled = false;
+    $('talk').textContent = '🎤 按住说话'; startVideo();           // 带上麦克风重连
+  }).catch(function () { hint('没有麦克风权限'); setTimeout(function () { hint('') }, 2000) });
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { $('talk').addEventListener(t, function () { if (talkOn) talk(false) }) });
 
 // 切到别的 App（比如去看涂鸦画面）就停车并断开；回来自动重连
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden) { release(); if (ws) ws.close() } else { wait = 1000; connect() }
+  if (document.hidden) { joyRelease(); ptzRelease(); talk(false); stopVideo(); if (ws) ws.close() } else { wait = 1000; connect() }
 });
-window.addEventListener('blur', release);
+window.addEventListener('blur', function () { joyRelease(); ptzRelease() });
 
-/* ---------- 摄像头 & 设置 ---------- */
-$('cam').onclick = function () { release(); location.href = C.cam || DEF.cam };
+/* ---------- 顶栏按钮 ---------- */
+$('cam').onclick = function () { joyRelease(); ptzRelease(); location.href = C.cam || DEF.cam };
+// 全屏：安卓/电脑浏览器支持；iPhone 从主屏幕打开本来就是全屏
+if (document.documentElement.requestFullscreen && !matchMedia('(display-mode: standalone)').matches) {
+  $('fs').style.display = '';
+  $('fs').onclick = function () { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(function () {}) };
+}
+
+/* ---------- 设置 ---------- */
+function maxUI(v) { $('maxv').textContent = Math.round((v - MIN_SP) / (1023 - MIN_SP) * 100) + '%' }
+$('f').max.oninput = function () { maxUI(this.value) };
 function openSet() {
-  var f = $('f'); ['url', 'user', 'pass', 'cam'].forEach(function (k) { f[k].value = C[k] || '' });
+  var f = $('f'); ['url', 'user', 'pass', 'cam', 'max'].forEach(function (k) { f[k].value = C[k] || DEF[k] || '' });
+  maxUI(f.max.value);
   f.pass.type = 'password'; f.url.classList.add('mask');      // 每次打开都先遮住
   document.querySelectorAll('#set .eye').forEach(function (b) { b.textContent = '显示' });
   $('urlBox').classList.toggle('hide', !!C.url);               // 地址设过就完全不显示
@@ -258,7 +408,7 @@ document.querySelectorAll('#set .eye').forEach(function (b) {
     b.textContent = show ? '隐藏' : '显示';
   };
 });
-$('gear').onclick = function () { release(); openSet() };
+$('gear').onclick = function () { joyRelease(); ptzRelease(); openSet() };
 $('cancel').onclick = function () { $('set').classList.remove('show') };
 // 隐藏手势：长按“设置”标题 2 秒才显示服务器地址栏
 (function () {
@@ -272,7 +422,7 @@ $('f').onsubmit = function (e) {
     $('err').textContent = '服务器地址要以 wss:// 开头（加密连接）'; return;
   }
   ['url', 'user', 'pass', 'cam'].forEach(function (k) { C[k] = f[k].value.trim() || DEF[k] });
-  localStorage.pycarRemote = JSON.stringify(C);
+  C.max = +f.max.value; saveC();
   $('set').classList.remove('show');
   wait = 1000; if (ws) ws.close(); else connect();
 };

@@ -226,24 +226,30 @@ function enable(on) { $('joy').classList.toggle('off', !on); $('light').classLis
 function lightUI() { $('light').classList.toggle('on', !!light) }
 $('light').onclick = function () { if (!up) return; light ^= 1; lightUI(); publish(light ? 'light_on' : 'light_off') };
 
-/* ---------- 摇杆：方向 = 8 种走法，推得越远越快；松手 = stop ---------- */
-var SECT = ['right', 'forward_right', 'forward', 'forward_left', 'left', 'back_left', 'back', 'back_right'];
-var DEAD = 0.25, MIN_SP = 300;
-var joyCmd = null, joySp = 0, joyT = null, joyId = null;
-function joySend() { if (joyCmd) publish(joyCmd + ':' + joySp) }
-function joySet(cmd, sp) {
-  var changed = cmd !== joyCmd || Math.abs(sp - joySp) > 60;
-  joyCmd = cmd; joySp = sp;
-  $('mv').textContent = cmd ? NAME[cmd] : '—';
-  $('spd').textContent = cmd ? Math.round((sp - MIN_SP) / (1023 - MIN_SP) * 100) + '%' : '';
-  if (!cmd) { clearInterval(joyT); joyT = null; return }
-  if (changed) joySend();                      // 方向/速度变了马上发，其余靠定时重发
+/* ---------- 摇杆：比例差速。上下 = 快慢，左右 = 转多急；连续变化，松手 = stop ---------- */
+var DEAD = 0.12;                                   // 中心死区（摇杆半径的比例）
+var joyMsg = null, joyLR = null, joyT = null, joyId = null;
+function joySend() { if (joyMsg) publish(joyMsg) }
+// msg：要发的指令；lr：[左,右]（键盘指令为 null）；label：显示文字
+function joySet(msg, lr, label) {
+  var changed = msg !== joyMsg && (!lr || !joyLR || Math.abs(lr[0] - joyLR[0]) > 4 || Math.abs(lr[1] - joyLR[1]) > 4);
+  if (changed || !msg) { joyMsg = msg; joyLR = lr }
+  $('mv').textContent = msg ? label : '—'; $('spd').textContent = '';
+  if (!msg) { clearInterval(joyT); joyT = null; return }
+  if (changed) joySend();                          // 变化明显就马上发，其余靠定时重发
   if (!joyT) joyT = setInterval(joySend, REPEAT_MS);
 }
 function joyRelease() {
-  var was = joyCmd; joySet(null, 0); joyId = null;
+  var was = joyMsg; joySet(null); joyId = null;
   $('knob').style.transform = ''; $('joy').classList.remove('drag');
   if (was) publish('stop');
+}
+function mix(x, y) {                               // x 右正，y 上正，范围 -1..1
+  x = x * Math.abs(x) * 0.7 + x * 0.3;             // 小幅度转向更细腻
+  if (y < 0) x = -x;                               // 倒车时和原来 back_right 一致：往右推，车尾往右走
+  var l = y + x, r = y - x, m = Math.max(1, Math.abs(l), Math.abs(r));
+  var top = 100 * Math.min(1, (+C.max || 1023) / 1023);
+  return [Math.round(l / m * top), Math.round(r / m * top)];
 }
 (function () {
   var j = $('joy');
@@ -253,11 +259,10 @@ function joyRelease() {
     var dist = Math.hypot(dx, dy), k = Math.min(1, dist / R);
     if (dist > R) { dx = dx / dist * R; dy = dy / dist * R }
     $('knob').style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-    if (k < DEAD) { if (joyCmd) { joySet(null, 0); publish('stop') } return }
-    var ang = Math.atan2(-dy, dx) * 180 / Math.PI;               // 0° = 右，90° = 上
-    var cmd = SECT[((Math.round(ang / 45) % 8) + 8) % 8];
-    var sp = Math.round(MIN_SP + (k - DEAD) / (1 - DEAD) * ((+C.max || 1023) - MIN_SP));
-    joySet(cmd, sp);
+    if (k < DEAD) { if (joyMsg) { joySet(null); publish('stop') } return }
+    var f = (k - DEAD) / (1 - DEAD) / k;                         // 去掉死区后重新铺满 0..1
+    var lr = mix(dx / R * f, -dy / R * f);
+    joySet('drive:' + lr[0] + ',' + lr[1], lr, '左 ' + lr[0] + '  右 ' + lr[1]);
   }
   j.addEventListener('pointerdown', function (e) {
     if (!up || joyId !== null) return; e.preventDefault();
@@ -274,9 +279,9 @@ var KEYS = { ArrowUp: 'forward', w: 'forward', ArrowDown: 'back', s: 'back', Arr
   q: 'forward_left', e: 'forward_right', z: 'back_left', c: 'back_right' };
 document.addEventListener('keydown', function (e) {
   if ($('set').classList.contains('show') || e.repeat || !up) return;
-  var c = KEYS[e.key]; if (!c) return; e.preventDefault(); joySet(c, +C.max || 1023);
+  var c = KEYS[e.key]; if (!c) return; e.preventDefault(); joySet(c + ':' + (+C.max || 1023), null, NAME[c]);
 });
-document.addEventListener('keyup', function (e) { if (KEYS[e.key] && KEYS[e.key] === joyCmd) joyRelease() });
+document.addEventListener('keyup', function (e) { if (KEYS[e.key] && joyMsg && joyMsg.indexOf(KEYS[e.key] + ':') === 0) joyRelease() });
 
 /* ---------- 摄像头（经服务器桥接程序转给涂鸦云）：按住转，松手停 ---------- */
 var camOn = false, ptzCur = null, ptzT = null;
@@ -326,7 +331,11 @@ function startVideo() {
   if (mic) p.addTransceiver(mic, { direction: 'sendrecv' });   // 有麦克风：双向（对讲）
   else p.addTransceiver('audio', { direction: 'recvonly' });
   var ms = new MediaStream();
-  p.ontrack = function (e) { ms.addTrack(e.track); $('v').srcObject = ms };
+  p.ontrack = function (e) {
+    try { e.receiver.jitterBufferTarget = 0 } catch (x) {}       // 尽量少缓冲，降低延迟
+    try { e.receiver.playoutDelayHint = 0 } catch (x) {}
+    ms.addTrack(e.track); $('v').srcObject = ms;
+  };
   p.onconnectionstatechange = function () {
     if (p !== pc) return;
     if (p.connectionState === 'connected') hint('');
@@ -389,7 +398,7 @@ if (document.documentElement.requestFullscreen && !matchMedia('(display-mode: st
 }
 
 /* ---------- 设置 ---------- */
-function maxUI(v) { $('maxv').textContent = Math.round((v - MIN_SP) / (1023 - MIN_SP) * 100) + '%' }
+function maxUI(v) { $('maxv').textContent = Math.round(v / 1023 * 100) + '%' }
 $('f').max.oninput = function () { maxUI(this.value) };
 function openSet() {
   var f = $('f'); ['url', 'user', 'pass', 'cam', 'max'].forEach(function (k) { f[k].value = C[k] || DEF[k] || '' });

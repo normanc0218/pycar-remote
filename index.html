@@ -40,6 +40,7 @@ button{border:0;background:none;padding:0;cursor:pointer}
 #talk{height:34px;border-radius:10px;background:var(--btn);font-size:13px}
 #talk.on{background:var(--bad)}
 #camPanel.off button{opacity:.35;pointer-events:none}
+#camPanel.priv button:not(#priv){opacity:.35;pointer-events:none}
 #camPanel .lbl{font-size:11px;color:var(--dim);text-align:center}
 /* 右上：状态与按钮 */
 #top{position:fixed;top:calc(var(--st) + 10px);right:calc(var(--sr) + 10px);display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;max-width:70%}
@@ -92,7 +93,7 @@ button{border:0;background:none;padding:0;cursor:pointer}
  <div id="trk"><button data-t="0">手动</button><button data-t="1">自动追踪</button></div>
  <div class="lbl">夜视</div>
  <div id="ir"><button data-ir="0">自动</button><button data-ir="1">关</button><button data-ir="2">开</button></div>
- <div id="camBtns"><button id="snd">🔇</button><button id="hd">流畅</button></div>
+ <div id="camBtns"><button id="snd">🔇</button><button id="hd">流畅</button><button id="priv">隐私</button></div>
  <button id="talk">🎤 按住说话</button>
 </div>
 
@@ -286,15 +287,26 @@ document.addEventListener('keydown', function (e) {
 document.addEventListener('keyup', function (e) { if (KEYS[e.key] && joyMsg && joyMsg.indexOf(KEYS[e.key] + ':') === 0) joyRelease() });
 
 /* ---------- 摄像头（经服务器桥接程序转给涂鸦云）：按住转，松手停 ---------- */
-var camOn = false, ptzCur = null, ptzT = null;
+var camOn = false, camPriv = false, ptzCur = null, ptzT = null;
 function camState(s) {
-  var was = camOn;
-  camOn = !!(s && s.online);
-  if (camOn && !was) startVideo(); else if (!camOn) { stopVideo(); hint(s ? '摄像头离线' : '') }
+  camOn = !!(s && s.online); camPriv = camOn && !!s.priv;
+  if (camOn && !camPriv) { if (!pc) startVideo() }               // 刚上线 / 刚关掉隐私模式：开视频
+  else { stopVideo(); hint(!s ? '' : !camOn ? '摄像头离线' : '隐私模式：镜头已关闭') }
   $('camPanel').classList.toggle('off', !camOn);
+  privUI();
   document.querySelectorAll('#ir button').forEach(function (b) { b.classList.toggle('on', camOn && String(s.ir) === b.dataset.ir) });
   trkUI(camOn && s.track);
 }
+function privUI() {
+  $('camPanel').classList.toggle('priv', camPriv); $('priv').classList.toggle('on', camPriv);
+  if (camPriv) ptzRelease();
+}
+$('priv').onclick = function () {
+  if (!camOn) return;
+  camPriv = !camPriv; privUI();
+  if (camPriv) { stopVideo(); hint('隐私模式：镜头已关闭') } else hint('关闭隐私模式…');
+  pub(CAM_CMD, 'private:' + (camPriv ? 1 : 0));
+};
 function trkUI(on) {
   document.querySelectorAll('#trk button').forEach(function (b) { b.classList.toggle('on', camOn && (b.dataset.t === '1') === !!on) });
 }
@@ -331,10 +343,10 @@ function stopVideo() {
 }
 function retryVideo(why) {
   stopVideo(); hint(why + '，3 秒后重试…');
-  retryV = setTimeout(function () { if (up && camOn && !document.hidden) startVideo() }, 3000);
+  retryV = setTimeout(function () { if (up && camOn && !camPriv && !document.hidden) startVideo() }, 3000);
 }
 function startVideo() {
-  stopVideo(); if (!up || !camOn) return;
+  stopVideo(); if (!up || !camOn || camPriv) return;
   hint('连接摄像头…');
   var p = pc = new RTCPeerConnection();
   p.addTransceiver('video', { direction: 'recvonly' });

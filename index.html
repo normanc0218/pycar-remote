@@ -34,9 +34,9 @@ button{border:0;background:none;padding:0;cursor:pointer}
 #ptz button{border-radius:50%;background:var(--btn);font-size:16px}
 #ptz button.on{background:var(--acc)}
 #ptz .x{visibility:hidden}
-#ir{display:flex;border-radius:10px;overflow:hidden;background:var(--btn)}
-#ir button{flex:1;height:30px;font-size:12px}
-#ir button.on{background:var(--acc)}
+#ir,#trk{display:flex;border-radius:10px;overflow:hidden;background:var(--btn)}
+#ir button,#trk button{flex:1;height:30px;font-size:12px}
+#ir button.on,#trk button.on{background:var(--acc)}
 #talk{height:34px;border-radius:10px;background:var(--btn);font-size:13px}
 #talk.on{background:var(--bad)}
 #camPanel.off button{opacity:.35;pointer-events:none}
@@ -88,6 +88,8 @@ button{border:0;background:none;padding:0;cursor:pointer}
   <button data-p="left">◀</button><span class="x"></span><button data-p="right">▶</button>
   <span class="x"></span><button data-p="down">▼</button><span class="x"></span>
  </div>
+ <div class="lbl">云台</div>
+ <div id="trk"><button data-t="0">手动</button><button data-t="1">自动追踪</button></div>
  <div class="lbl">夜视</div>
  <div id="ir"><button data-ir="0">自动</button><button data-ir="1">关</button><button data-ir="2">开</button></div>
  <div id="camBtns"><button id="snd">🔇</button><button id="hd">流畅</button></div>
@@ -291,7 +293,14 @@ function camState(s) {
   if (camOn && !was) startVideo(); else if (!camOn) { stopVideo(); hint(s ? '摄像头离线' : '') }
   $('camPanel').classList.toggle('off', !camOn);
   document.querySelectorAll('#ir button').forEach(function (b) { b.classList.toggle('on', camOn && String(s.ir) === b.dataset.ir) });
+  trkUI(camOn && s.track);
 }
+function trkUI(on) {
+  document.querySelectorAll('#trk button').forEach(function (b) { b.classList.toggle('on', camOn && (b.dataset.t === '1') === !!on) });
+}
+document.querySelectorAll('#trk button').forEach(function (b) {
+  b.onclick = function () { if (camOn) { trkUI(b.dataset.t === '1'); pub(CAM_CMD, 'track:' + b.dataset.t) } };
+});
 function ptzRelease() {
   clearInterval(ptzT); ptzT = null;
   if (ptzCur) pub(CAM_CMD, 'stop');
@@ -304,6 +313,7 @@ document.querySelectorAll('#ptz button').forEach(function (b) {
     e.preventDefault(); if (!camOn) return; ptzRelease();
     try { b.setPointerCapture(e.pointerId) } catch (x) {}
     ptzCur = p; b.classList.add('on'); pub(CAM_CMD, p);
+    trkUI(false);                                  // 手动转云台 = 切回手动（服务器会关掉追踪）
     ptzT = setInterval(function () { pub(CAM_CMD, ptzCur) }, PTZ_REPEAT_MS);
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { b.addEventListener(t, function () { if (ptzCur === p) ptzRelease() }) });

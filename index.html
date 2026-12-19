@@ -249,7 +249,6 @@ function joyRelease() {
 }
 function mix(x, y) {                               // x 右正，y 上正，范围 -1..1
   x = x * Math.abs(x) * 0.7 + x * 0.3;             // 小幅度转向更细腻
-  if (y < 0) x = -x;                               // 倒车时和原来 back_right 一致：往右推，车尾往右走
   var l = y + x, r = y - x, m = Math.max(1, Math.abs(l), Math.abs(r));
   var top = 100 * Math.min(1, (+C.max || 1023) / 1023);
   return [Math.round(l / m * top), Math.round(r / m * top)];
